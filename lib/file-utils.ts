@@ -15,7 +15,7 @@ export function buildFileTree(paths: string[]): FileNode[] {
 
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];
-      currentPath += (currentPath === '' ? part : '/' + part);
+      currentPath += '/' + part;
       const isFolder = i < parts.length - 1;
 
       let existing = currentLevel.find((node) => node.name === part);

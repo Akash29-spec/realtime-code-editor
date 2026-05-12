@@ -74,7 +74,8 @@ function RoomContent({ roomId }: { roomId: string }) {
   // File System states
   const [activeFilePath, setActiveFilePath] = useState("/index.js");
   const [fileTree, setFileTree] = useState<FileNode[]>([]);
-  const [localFiles, setLocalFiles] = useState<File[]>([]); // To lazy-load from
+  const [localFiles, setLocalFiles] = useState<Record<string, File>>({}); // O(1) lookup
+  const loadingFiles = useRef<Set<string>>(new Set()); // Prevent duplicate file reads
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Broadcast active file via awareness
@@ -105,7 +106,7 @@ function RoomContent({ roomId }: { roomId: string }) {
 
   // Lazy-load listener: push local file content if another user needs it
   useEffect(() => {
-    if (!doc || !provider || localFiles.length === 0) return;
+    if (!doc || !provider || Object.keys(localFiles).length === 0) return;
 
     const handleAwarenessChange = () => {
       const fileContents = doc.getMap("fileContents");
@@ -113,27 +114,42 @@ function RoomContent({ roomId }: { roomId: string }) {
       
       states.forEach((state) => {
         const reqFile = state.user?.activeFile;
-        if (reqFile && !fileContents.has(reqFile)) {
-          // See if we have it locally
-          const localMatch = localFiles.find(f => "/" + f.webkitRelativePath === reqFile);
-          if (localMatch) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-              const content = e.target?.result as string;
-              // Only set if someone hasn't beaten us to it
-              if (!fileContents.has(reqFile)) {
-                const yText = new Y.Text();
-                yText.insert(0, content);
-                fileContents.set(reqFile, yText);
-              }
-            };
-            reader.readAsText(localMatch);
+        if (reqFile) {
+          const yText = fileContents.get(reqFile) as Y.Text | undefined;
+          
+          // If the file is requested but is empty/doesn't exist, try to populate it locally
+          if ((!yText || yText.length === 0) && !loadingFiles.current.has(reqFile)) {
+            const localMatch = localFiles[reqFile];
+            if (localMatch) {
+              loadingFiles.current.add(reqFile);
+              
+              const reader = new FileReader();
+              reader.onload = (e) => {
+                loadingFiles.current.delete(reqFile);
+                const content = e.target?.result as string;
+                
+                // Double check it hasn't been populated while we were reading
+                const currentYText = fileContents.get(reqFile) as Y.Text | undefined;
+                if (!currentYText) {
+                  const newText = new Y.Text();
+                  newText.insert(0, content);
+                  fileContents.set(reqFile, newText);
+                } else if (currentYText.length === 0) {
+                  currentYText.insert(0, content);
+                }
+              };
+              reader.readAsText(localMatch);
+            }
           }
         }
       });
     };
 
     provider.awareness.on("change", handleAwarenessChange);
+    
+    // Immediately process current state in case we missed the initial event
+    handleAwarenessChange();
+
     return () => provider.awareness.off("change", handleAwarenessChange);
   }, [doc, provider, localFiles]);
 
@@ -148,33 +164,43 @@ function RoomContent({ roomId }: { roomId: string }) {
     const fileContents = doc.getMap("fileContents");
     const yText = fileContents.get(activeFilePath) as Y.Text | undefined;
     const code = yText?.toString() || "";
-    const lang = PISTON_LANG[language];
-    if (!lang || !code.trim()) return;
+    if (!code.trim()) return;
 
     setRunning(true);
     setOutput("Running code...");
 
-    try {
-      const res = await fetch("https://emkc.org/api/v2/piston/execute", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          language: lang.language,
-          version:  lang.version,
-          files:    [{ content: code }],
-        }),
-      });
-      const data = await res.json();
-      if (data.message) {
-        setOutput(`Error: ${data.message}`);
-      } else {
-        setOutput(data.run?.output || data.run?.stderr || "No output.");
-      }
-    } catch {
-      setOutput("Failed to connect to execution server.");
-    } finally {
-      setRunning(false);
+    if (language === 'JavaScript' || language === 'TypeScript') {
+      setTimeout(() => {
+        try {
+          let outputStr = "";
+          const originalLog = console.log;
+          console.log = (...args) => {
+            outputStr += args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(" ") + "\n";
+          };
+          
+          // Simple TS strip (basic types only) for demo purposes
+          const jsCode = language === 'TypeScript' ? code.replace(/: \w+/g, '') : code;
+          
+          const result = eval(jsCode);
+          console.log = originalLog;
+          
+          if (result !== undefined && outputStr === "") {
+            outputStr = String(result);
+          }
+          setOutput(outputStr || "Executed successfully with no output.");
+        } catch (err: any) {
+          setOutput(`Error: ${err.message}`);
+        }
+        setRunning(false);
+      }, 100);
+      return;
     }
+
+    // For other languages, since public Piston is whitelist-only:
+    setTimeout(() => {
+      setOutput(`Execution for ${language} requires a private backend execution engine (The public Piston API is now whitelist-only). Please run this locally or switch to JavaScript/TypeScript.`);
+      setRunning(false);
+    }, 500);
   }
 
   function handleFolderSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -183,18 +209,45 @@ function RoomContent({ roomId }: { roomId: string }) {
     // Filter and save local files for lazy loading
     const files = Array.from(e.target.files).filter(f => 
       !f.name.startsWith('.') && 
-      !f.name.includes('node_modules') &&
+      !f.webkitRelativePath.includes('node_modules') &&
       f.size < 1000000 // Only files < 1MB
     );
-    setLocalFiles(files);
+    
+    const fileMap: Record<string, File> = {};
+    const paths = files.map(f => {
+      const p = "/" + f.webkitRelativePath;
+      fileMap[p] = f;
+      return p;
+    });
+    
+    setLocalFiles(fileMap);
 
     // Broadcast file paths to everyone
     const fsArray = doc.getArray<string>("fileSystem");
     doc.transact(() => {
       fsArray.delete(0, fsArray.length); // clear existing
-      const paths = files.map(f => "/" + f.webkitRelativePath);
       fsArray.insert(0, paths);
     });
+    
+    // Eagerly read and sync all files into Yjs memory in the background
+    // This prevents data loss if the user refreshes the page and loses the `localFiles` reference.
+    const fileContents = doc.getMap("fileContents");
+    const loadAllFiles = async () => {
+      for (const f of files) {
+        const reqFile = "/" + f.webkitRelativePath;
+        if (!fileContents.has(reqFile)) {
+          try {
+            const text = await f.text();
+            const yText = new Y.Text();
+            yText.insert(0, text);
+            fileContents.set(reqFile, yText);
+          } catch (e) {
+            console.error("Failed to read file", f.name);
+          }
+        }
+      }
+    };
+    loadAllFiles();
     
     // If the folder has an index file, auto-open it
     const entryFile = paths.find(p => p.includes("index.") || p.includes("main."));
@@ -205,6 +258,7 @@ function RoomContent({ roomId }: { roomId: string }) {
 
   function handleFileSelect(path: string) {
     setActiveFilePath(path);
+    setOutput(null); // Clear previous code output so it doesn't cause confusion
     if (path.endsWith('.py')) setLanguage('Python');
     else if (path.endsWith('.ts') || path.endsWith('.tsx')) setLanguage('TypeScript');
     else if (path.endsWith('.go')) setLanguage('Go');

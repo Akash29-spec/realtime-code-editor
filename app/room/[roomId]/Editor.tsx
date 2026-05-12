@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import MonacoEditor, { type OnMount } from "@monaco-editor/react";
 import { MonacoBinding } from "y-monaco";
+import * as Y from "yjs";
 import { useRoom } from "@/components/room-provider";
 
 const LANGUAGE_MAP: Record<string, string> = {
@@ -21,48 +22,81 @@ interface EditorProps {
 export default function Editor({ language, activeFilePath }: EditorProps) {
   const { doc, provider } = useRoom();
   const bindingRef = useRef<MonacoBinding | null>(null);
-  const editorRef = useRef<any>(null);
+  const [editorInstance, setEditorInstance] = useState<any>(null);
 
-  // Re-bind when the active file changes
+  // Re-bind when the active file changes, or if Monaco swaps its internal model
   useEffect(() => {
-    if (!doc || !provider || !editorRef.current) return;
-
-    // Cleanup old binding
-    if (bindingRef.current) {
-      bindingRef.current.destroy();
-      bindingRef.current = null;
-    }
+    if (!doc || !provider || !editorInstance) return;
 
     const fileMap = doc.getMap("fileContents");
-    
-    // Create an empty Y.Text if it doesn't exist yet (the host will populate it)
-    if (!fileMap.has(activeFilePath)) {
-      fileMap.set(activeFilePath, new Y.Text());
-    }
 
-    const yText = fileMap.get(activeFilePath) as any;
-    const model = editorRef.current.getModel();
-    
-    if (yText && model) {
-      // Clear the model before binding to prevent merging old file content
+    const bindEditor = () => {
+      const yText = fileMap.get(activeFilePath) as any;
+      if (!yText) return;
+
+      const model = editorInstance.getModel();
+      if (!model) return;
+
+      // Prevent re-binding if we are already perfectly bound
+      if (
+        bindingRef.current && 
+        (bindingRef.current as any).ytext === yText &&
+        (bindingRef.current as any).monacoModel === model
+      ) {
+        return;
+      }
+
+      if (bindingRef.current) {
+        bindingRef.current.destroy();
+        bindingRef.current = null;
+      }
+
+      // Clear model before binding to prevent merging old file content into new file
       model.setValue("");
       bindingRef.current = new MonacoBinding(
         yText,
         model,
-        new Set([editorRef.current]),
+        new Set([editorInstance]),
         provider.awareness
       );
+    };
+
+    // If it doesn't exist at all, create an empty one so we can at least type
+    if (!fileMap.has(activeFilePath)) {
+      fileMap.set(activeFilePath, new Y.Text());
     }
-  }, [doc, provider, activeFilePath]);
+
+    bindEditor();
+
+    // Listen for the host replacing the Y.Text object during lazy load
+    const observer = (event: Y.YMapEvent<any>) => {
+      if (event.keysChanged.has(activeFilePath)) {
+        bindEditor();
+      }
+    };
+    fileMap.observe(observer);
+
+    // Listen for Monaco swapping out its internal text model (e.g. language change)
+    const modelListener = editorInstance.onDidChangeModel(() => {
+      bindEditor();
+    });
+
+    return () => {
+      fileMap.unobserve(observer);
+      modelListener.dispose();
+      if (bindingRef.current) {
+        bindingRef.current.destroy();
+        bindingRef.current = null;
+      }
+    };
+  }, [doc, provider, activeFilePath, editorInstance]);
 
   useEffect(() => {
     return () => { bindingRef.current?.destroy(); };
   }, []);
 
   const handleMount: OnMount = (editor) => {
-    editorRef.current = editor;
-    // Trigger the binding effect by updating a ref isn't enough, but the activeFilePath
-    // dependency will fire on mount anyway since it's in the dependency array.
+    setEditorInstance(editor);
   };
 
   if (!doc || !provider) {
