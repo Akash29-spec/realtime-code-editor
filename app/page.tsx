@@ -45,7 +45,6 @@ export default function Home() {
         <h1>Code Together,<br /><span className="hero-accent">Instantly.</span></h1>
         <p className="hero-sub">
           Create a room, share the link, and code simultaneously with your team.
-          Powered by CRDTs — no conflicts, ever.
         </p>
       </section>
 

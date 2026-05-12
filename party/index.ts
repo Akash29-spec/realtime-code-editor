@@ -1,37 +1,30 @@
-
-// This is your entire "backend" for real-time sync
-
-
 import type * as Party from "partykit/server";
 import { onConnect } from "y-partykit";
 
 export default class EditorParty implements Party.Server {
   constructor(readonly room: Party.Room) {}
 
-  // Called when a new WebSocket connection comes in
   onConnect(conn: Party.Connection) {
     return onConnect(conn, this.room, {
-      persist: true, // Save document state between sessions
       callback: {
-        // Called whenever the document changes
-        // Use this to trigger AI review
         handler: async (_yDoc) => {
-          // Document updated — we can hook into this
-          console.log(`[Party] Document updated in room: ${this.room.id}`);
+          // Document updated — hook into this for future AI reviews
         },
       },
     });
   }
 
-  // Called when a WebSocket message comes in (non-Yjs messages)
-  onMessage(message: string, sender: Party.Connection) {
-    // We can use this channel for custom messages
-    // like broadcasting AI reviews to all users
-    const parsed = JSON.parse(message);
+  onMessage(message: string | ArrayBuffer, sender: Party.Connection) {
+    // Yjs sync uses binary ArrayBuffers. Skip parsing those to prevent crashes.
+    if (typeof message !== "string") return;
 
-    if (parsed.type === "ai-review") {
-      // Broadcast AI review to all clients in this room
-      this.room.broadcast(message, [sender.id]);
+    try {
+      const parsed = JSON.parse(message);
+      if (parsed.type === "ai-review") {
+        this.room.broadcast(message, [sender.id]);
+      }
+    } catch {
+      // Ignore invalid JSON messages
     }
   }
 }

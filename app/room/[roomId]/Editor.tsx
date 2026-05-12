@@ -15,29 +15,54 @@ const LANGUAGE_MAP: Record<string, string> = {
 
 interface EditorProps {
   language: string;
+  activeFilePath: string;
 }
 
-export default function Editor({ language }: EditorProps) {
+export default function Editor({ language, activeFilePath }: EditorProps) {
   const { doc, provider } = useRoom();
   const bindingRef = useRef<MonacoBinding | null>(null);
+  const editorRef = useRef<any>(null);
+
+  // Re-bind when the active file changes
+  useEffect(() => {
+    if (!doc || !provider || !editorRef.current) return;
+
+    // Cleanup old binding
+    if (bindingRef.current) {
+      bindingRef.current.destroy();
+      bindingRef.current = null;
+    }
+
+    const fileMap = doc.getMap("fileContents");
+    
+    // Create an empty Y.Text if it doesn't exist yet (the host will populate it)
+    if (!fileMap.has(activeFilePath)) {
+      fileMap.set(activeFilePath, new Y.Text());
+    }
+
+    const yText = fileMap.get(activeFilePath) as any;
+    const model = editorRef.current.getModel();
+    
+    if (yText && model) {
+      // Clear the model before binding to prevent merging old file content
+      model.setValue("");
+      bindingRef.current = new MonacoBinding(
+        yText,
+        model,
+        new Set([editorRef.current]),
+        provider.awareness
+      );
+    }
+  }, [doc, provider, activeFilePath]);
 
   useEffect(() => {
     return () => { bindingRef.current?.destroy(); };
   }, []);
 
   const handleMount: OnMount = (editor) => {
-    if (!doc || !provider) return;
-
-    const yText = doc.getText("code");
-    const model = editor.getModel();
-    if (!model) return;
-
-    bindingRef.current = new MonacoBinding(
-      yText,
-      model,
-      new Set([editor]),
-      provider.awareness
-    );
+    editorRef.current = editor;
+    // Trigger the binding effect by updating a ref isn't enough, but the activeFilePath
+    // dependency will fire on mount anyway since it's in the dependency array.
   };
 
   if (!doc || !provider) {

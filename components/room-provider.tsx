@@ -7,15 +7,17 @@ import * as Y from "yjs";
 const COLORS = ["#f87171", "#34d399", "#60a5fa", "#fbbf24", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c"];
 
 // Typed shape of each user's awareness state
-interface AwarenessUser {
+export interface AwarenessUser {
   name: string;
   color: string;
+  activeFile?: string;
 }
 
 export interface RoomUser {
   clientId: number;
   name: string;
   color: string;
+  activeFile?: string;
 }
 
 type RoomContextType = {
@@ -65,7 +67,12 @@ export function RoomProvider({
       const list: RoomUser[] = [];
       states.forEach((state, clientId) => {
         if (state?.user) {
-          list.push({ clientId, name: state.user.name, color: state.user.color });
+          list.push({ 
+            clientId, 
+            name: state.user.name, 
+            color: state.user.color,
+            activeFile: state.user.activeFile 
+          });
         }
       });
       setUsers(list);
