@@ -4,7 +4,13 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import YPartyKitProvider from "y-partykit/provider";
 import * as Y from "yjs";
 
-const COLORS = ["#f87171","#34d399","#60a5fa","#fbbf24","#a78bfa","#f472b6","#2dd4bf","#fb923c"];
+const COLORS = ["#f87171", "#34d399", "#60a5fa", "#fbbf24", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c"];
+
+// Typed shape of each user's awareness state
+interface AwarenessUser {
+  name: string;
+  color: string;
+}
 
 export interface RoomUser {
   clientId: number;
@@ -37,10 +43,10 @@ export function RoomProvider({
   userName: string;
   children: ReactNode;
 }) {
-  const [doc, setDoc]           = useState<Y.Doc | null>(null);
+  const [doc, setDoc] = useState<Y.Doc | null>(null);
   const [provider, setProvider] = useState<YPartyKitProvider | null>(null);
   const [connected, setConnected] = useState(false);
-  const [users, setUsers]       = useState<RoomUser[]>([]);
+  const [users, setUsers] = useState<RoomUser[]>([]);
 
   useEffect(() => {
     const yDoc = new Y.Doc();
@@ -51,11 +57,11 @@ export function RoomProvider({
 
     // Set this user's presence so others see their name + color
     const color = COLORS[yDoc.clientID % COLORS.length];
-    yProvider.awareness.setLocalStateField("user", { name: userName, color });
+    yProvider.awareness.setLocalStateField("user", { name: userName, color } satisfies AwarenessUser);
 
     // Rebuild the user list whenever awareness changes
     const updateUsers = () => {
-      const states = yProvider.awareness.getStates();
+      const states = yProvider.awareness.getStates() as Map<number, { user?: AwarenessUser }>;
       const list: RoomUser[] = [];
       states.forEach((state, clientId) => {
         if (state?.user) {
@@ -66,6 +72,8 @@ export function RoomProvider({
     };
 
     yProvider.awareness.on("change", updateUsers);
+    updateUsers(); // <--- Initialize list immediately
+
     yProvider.on("status", ({ status }: { status: string }) => {
       setConnected(status === "connected");
     });
