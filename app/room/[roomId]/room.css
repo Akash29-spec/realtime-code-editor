@@ -1,11 +1,9 @@
-/* Full-height two-column layout: sidebar + editor area */
 .room-layout {
   display: flex;
   height: 100vh;
   overflow: hidden;
 }
 
-/* ── Sidebar ─────────────────────────────────────────── */
 .sidebar {
   width: 220px;
   min-width: 220px;
@@ -85,7 +83,6 @@
   background: var(--bg-hover);
 }
 
-/* Members list */
 .sidebar-members { flex: 1; }
 
 .member-list {
@@ -113,16 +110,9 @@
   color: #fff;
   flex-shrink: 0;
 }
-.member-name {
-  font-size: 13px;
-  font-weight: 500;
-}
-.member-role {
-  font-size: 11px;
-  color: var(--text-muted);
-}
+.member-name { font-size: 13px; font-weight: 500; }
+.member-role { font-size: 11px; color: var(--text-muted); }
 
-/* Leave button */
 .leave-btn {
   background: transparent;
   border: none;
@@ -136,7 +126,6 @@
 }
 .leave-btn:hover { opacity: 0.75; }
 
-/* ── Editor Area ─────────────────────────────────────── */
 .editor-area {
   flex: 1;
   display: flex;
@@ -145,7 +134,6 @@
   min-width: 0;
 }
 
-/* Toolbar */
 .toolbar {
   display: flex;
   align-items: center;
@@ -208,24 +196,68 @@
 }
 .run-btn:hover { background: #15803d; }
 
-/* Editor placeholder */
-.editor-placeholder {
+.editor-wrapper {
+  flex: 1;
+  overflow: hidden;
+  background: #1e1e1e;
+}
+
+.output-panel {
+  height: 160px;
+  background: #0d0d0f;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.output-content {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.dot-connected { background: var(--green) !important; }
+
+/* Loading state shown before Yjs connects */
+.editor-loading {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   background: #1e1e1e;
   color: var(--text-muted);
-  font-size: 14px;
-  gap: 8px;
+  font-size: 13px;
 }
-.editor-placeholder-sub {
-  font-size: 12px;
-  color: var(--text-muted);
+.editor-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border-default);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
 }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-/* Status Bar */
 .status-bar {
   display: flex;
   align-items: center;

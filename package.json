@@ -11,11 +11,13 @@
     "party": "partykit dev"
   },
   "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
     "nanoid": "^5.1.11",
     "next": "16.2.5",
     "partykit": "^0.0.115",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "y-monaco": "^0.1.6",
     "y-partykit": "^0.0.33",
     "yjs": "^13.6.30"
   },

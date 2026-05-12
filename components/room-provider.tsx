@@ -4,65 +4,86 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import YPartyKitProvider from "y-partykit/provider";
 import * as Y from "yjs";
 
-// Create context for Yjs Document and Provider
+const COLORS = ["#f87171","#34d399","#60a5fa","#fbbf24","#a78bfa","#f472b6","#2dd4bf","#fb923c"];
+
+export interface RoomUser {
+  clientId: number;
+  name: string;
+  color: string;
+}
+
 type RoomContextType = {
   doc: Y.Doc | null;
   provider: YPartyKitProvider | null;
   connected: boolean;
+  users: RoomUser[];
 };
 
 const RoomContext = createContext<RoomContextType>({
   doc: null,
   provider: null,
   connected: false,
+  users: [],
 });
 
 export const useRoom = () => useContext(RoomContext);
 
 export function RoomProvider({
   room,
+  userName,
   children,
 }: {
   room: string;
+  userName: string;
   children: ReactNode;
 }) {
-  const [doc, setDoc] = useState<Y.Doc | null>(null);
+  const [doc, setDoc]           = useState<Y.Doc | null>(null);
   const [provider, setProvider] = useState<YPartyKitProvider | null>(null);
   const [connected, setConnected] = useState(false);
+  const [users, setUsers]       = useState<RoomUser[]>([]);
 
   useEffect(() => {
-    // 1. Initialize a new Yjs document
     const yDoc = new Y.Doc();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDoc(yDoc);
 
-    // 2. Connect it to the PartyKit room
-    // By default PartyKit runs on port 1999 locally
     const host = process.env.NEXT_PUBLIC_PARTYKIT_HOST || "localhost:1999";
-    
-    const yProvider = new YPartyKitProvider(host, room, yDoc, {
-      connect: false, // We will connect manually
+    const yProvider = new YPartyKitProvider(host, room, yDoc, { connect: false });
+
+    // Set this user's presence so others see their name + color
+    const color = COLORS[yDoc.clientID % COLORS.length];
+    yProvider.awareness.setLocalStateField("user", { name: userName, color });
+
+    // Rebuild the user list whenever awareness changes
+    const updateUsers = () => {
+      const states = yProvider.awareness.getStates();
+      const list: RoomUser[] = [];
+      states.forEach((state, clientId) => {
+        if (state?.user) {
+          list.push({ clientId, name: state.user.name, color: state.user.color });
+        }
+      });
+      setUsers(list);
+    };
+
+    yProvider.awareness.on("change", updateUsers);
+    yProvider.on("status", ({ status }: { status: string }) => {
+      setConnected(status === "connected");
     });
 
     setProvider(yProvider);
     yProvider.connect();
 
-    // Listen to connection status
-    yProvider.on("status", ({ status }: { status: "connecting" | "connected" | "disconnected" }) => {
-      setConnected(status === "connected");
-    });
-
-    // Cleanup when component unmounts
     return () => {
+      yProvider.awareness.off("change", updateUsers);
       yProvider.disconnect();
       yDoc.destroy();
       setDoc(null);
       setProvider(null);
     };
-  }, [room]);
+  }, [room, userName]);
 
   return (
-    <RoomContext.Provider value={{ doc, provider, connected }}>
+    <RoomContext.Provider value={{ doc, provider, connected, users }}>
       {children}
     </RoomContext.Provider>
   );
