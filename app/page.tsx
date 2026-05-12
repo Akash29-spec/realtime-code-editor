@@ -40,7 +40,6 @@ export default function Home() {
   return (
     <main className="landing-page">
 
-      {/* Hero section */}
       <section className="hero">
         <div className="hero-badge">Real-Time Collaboration</div>
         <h1>Code Together,<br /><span className="hero-accent">Instantly.</span></h1>
@@ -50,7 +49,6 @@ export default function Home() {
         </p>
       </section>
 
-      {/* Form card */}
       <section className="form-card">
         <div className="tabs">
           <button
@@ -74,7 +72,7 @@ export default function Home() {
           <input
             id="input-name"
             type="text"
-            placeholder="e.g. Akash"
+            placeholder="Enter your name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={32}

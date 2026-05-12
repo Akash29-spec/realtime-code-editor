@@ -1,15 +1,9 @@
 "use client";
 
+
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import "./room.css";
-
-// Mock active members — will be replaced by Yjs Awareness in a later commit
-const MOCK_MEMBERS = [
-  { id: "1", name: "Shivam",     color: "#f87171" },
-  { id: "2", name: "John Doe",   color: "#34d399" },
-  { id: "3", name: "Sarah Smith",color: "#60a5fa" },
-];
 
 const LANGUAGES = ["JavaScript", "TypeScript", "Python", "Go", "Rust"];
 
@@ -20,7 +14,6 @@ export default function RoomPage({
   params: Promise<{ roomId: string }>;
   searchParams: Promise<{ name?: string }>;
 }) {
-  // Next.js 16: params & searchParams are Promises — unwrap with use()
   const { roomId } = use(params);
   const { name = "Guest" } = use(searchParams);
 
@@ -35,17 +28,10 @@ export default function RoomPage({
     setTimeout(() => setCopied(false), 2000);
   }
 
-  function leaveRoom() {
-    router.push("/");
-  }
-
   return (
     <div className="room-layout">
 
-      {/* ── Left Sidebar ─────────────────────────────── */}
       <aside className="sidebar">
-
-        {/* Logo */}
         <div className="sidebar-logo">
           <span className="logo-icon">&lt;/&gt;</span>
           <div>
@@ -54,7 +40,6 @@ export default function RoomPage({
           </div>
         </div>
 
-        {/* Room ID */}
         <div className="sidebar-section">
           <p className="sidebar-label">Room ID</p>
           <div className="room-id-box">
@@ -70,44 +55,29 @@ export default function RoomPage({
           </div>
         </div>
 
-        {/* Active Members */}
         <div className="sidebar-section sidebar-members">
-          <p className="sidebar-label">Active Members ({MOCK_MEMBERS.length})</p>
+          <p className="sidebar-label">Active Members (1)</p>
           <ul className="member-list">
-            {MOCK_MEMBERS.map((m) => (
-              <li key={m.id} className="member-item">
-                <span
-                  className="member-avatar"
-                  style={{ background: m.color }}
-                >
-                  {m.name.slice(0, 2).toUpperCase()}
-                </span>
-                <div>
-                  <div className="member-name">{m.name}</div>
-                  <div className="member-role">Editor</div>
-                </div>
-              </li>
-            ))}
+            <li className="member-item">
+              <span className="member-avatar" style={{ background: "var(--cursor-1)" }}>
+                {name.slice(0, 2).toUpperCase()}
+              </span>
+              <div>
+                <div className="member-name">{name}</div>
+                <div className="member-role">Editor</div>
+              </div>
+            </li>
           </ul>
         </div>
 
-        {/* Leave Room */}
-        <button
-          id="btn-leave"
-          className="leave-btn"
-          onClick={leaveRoom}
-        >
+        <button id="btn-leave" className="leave-btn" onClick={() => router.push("/")}>
           ← Leave Room
         </button>
       </aside>
 
-      {/* ── Main Area ────────────────────────────────── */}
       <div className="editor-area">
-
-        {/* Toolbar */}
         <header className="toolbar">
           <div className="toolbar-left">
-            {/* Language selector */}
             <select
               id="language-select"
               className="lang-select"
@@ -119,7 +89,6 @@ export default function RoomPage({
               ))}
             </select>
 
-            {/* Editor / Diff tabs */}
             <div className="toolbar-tabs">
               <button
                 id="tab-editor"
@@ -145,18 +114,13 @@ export default function RoomPage({
           </div>
         </header>
 
-        {/* Editor placeholder — Monaco will replace this */}
         <div className="editor-placeholder">
-          <p>Monaco editor loads here</p>
-          <p className="editor-placeholder-sub">
-            Collaborative editing powered by Yjs · Room: <strong>{roomId}</strong> · User: <strong>{name}</strong>
-          </p>
+          <p>Editor loading…</p>
         </div>
 
-        {/* Status Bar */}
         <footer className="status-bar">
           <div className="status-left">
-            <span className="status-dot connected" />
+            <span className="status-dot" />
             <span>Connected</span>
             <span className="status-sep">·</span>
             <span>Line 1, Col 1</span>
