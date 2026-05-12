@@ -1,39 +1,112 @@
 "use client";
 
-import { RoomProvider, useRoom } from "@/components/room-provider";
-
-function RoomStatus() {
-  const { connected } = useRoom();
-
-  return (
-    <div className="p-4 border rounded-lg bg-gray-50 mb-4 text-black">
-      <h2 className="font-bold mb-2">Connection Status</h2>
-      <div className="flex items-center gap-2">
-        <div className={`w-3 h-3 rounded-full ${connected ? 'bg-green-500' : 'bg-red-500'}`}></div>
-        <span>{connected ? "Connected to PartyKit" : "Disconnected"}</span>
-      </div>
-    </div>
-  );
-}
+import "./landing.css";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { nanoid } from "nanoid";
 
 export default function Home() {
+  const router = useRouter();
+  const [tab, setTab] = useState<"create" | "join">("create");
+  const [name, setName] = useState("");
+  const [roomId, setRoomId] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    if (!name.trim()) {
+      setError("Please enter your name.");
+      return;
+    }
+
+    setLoading(true);
+
+    if (tab === "create") {
+      const newRoomId = nanoid(8);
+      router.push(`/room/${newRoomId}?name=${encodeURIComponent(name.trim())}`);
+    } else {
+      if (!roomId.trim()) {
+        setError("Please enter a Room ID.");
+        setLoading(false);
+        return;
+      }
+      router.push(`/room/${roomId.trim()}?name=${encodeURIComponent(name.trim())}`);
+    }
+  }
+
   return (
-    <main className="min-h-screen p-8 max-w-4xl mx-auto">
-      <h1 className="text-3xl font-bold mb-8">Realtime Editor Preview</h1>
-      
-      {/* We wrap the components that need real-time data in the RoomProvider */}
-      <RoomProvider room="test-room">
-        <RoomStatus />
-        
-        <div className="p-8 border rounded-xl bg-white shadow-sm text-black">
-          <p className="text-gray-600 mb-4">
-            The Yjs document is now connected to the PartyKit server in room <strong>test-room</strong>. 
-          </p>
-          <p className="text-sm text-gray-500">
-            Open multiple browser tabs to this page and check the connection status. Both should connect to the same WebSocket room. Once you add an editor like Monaco or CodeMirror, you can bind it to the Yjs doc provided by `useRoom()`.
-          </p>
+    <main className="landing-page">
+
+      {/* Hero section */}
+      <section className="hero">
+        <div className="hero-badge">Real-Time Collaboration</div>
+        <h1>Code Together,<br /><span className="hero-accent">Instantly.</span></h1>
+        <p className="hero-sub">
+          Create a room, share the link, and code simultaneously with your team.
+          Powered by CRDTs — no conflicts, ever.
+        </p>
+      </section>
+
+      {/* Form card */}
+      <section className="form-card">
+        <div className="tabs">
+          <button
+            id="tab-create"
+            className={`tab-btn ${tab === "create" ? "tab-active" : ""}`}
+            onClick={() => setTab("create")}
+          >
+            Create Room
+          </button>
+          <button
+            id="tab-join"
+            className={`tab-btn ${tab === "join" ? "tab-active" : ""}`}
+            onClick={() => setTab("join")}
+          >
+            Join Room
+          </button>
         </div>
-      </RoomProvider>
+
+        <form onSubmit={handleSubmit} className="room-form">
+          <label htmlFor="input-name">Your Name</label>
+          <input
+            id="input-name"
+            type="text"
+            placeholder="e.g. Akash"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={32}
+            autoComplete="off"
+          />
+
+          {tab === "join" && (
+            <>
+              <label htmlFor="input-roomid">Room ID</label>
+              <input
+                id="input-roomid"
+                type="text"
+                placeholder="Paste room ID here"
+                value={roomId}
+                onChange={(e) => setRoomId(e.target.value)}
+                autoComplete="off"
+              />
+            </>
+          )}
+
+          {error && <p className="form-error">{error}</p>}
+
+          <button
+            id="btn-submit"
+            type="submit"
+            className="btn-accent"
+            disabled={loading}
+          >
+            {loading ? "Loading…" : tab === "create" ? "Create Room →" : "Join Room →"}
+          </button>
+        </form>
+      </section>
     </main>
   );
 }
